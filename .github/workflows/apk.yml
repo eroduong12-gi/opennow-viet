@@ -1,0 +1,25 @@
+name: APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tải mã gốc và áp dụng bản tiếng Việt
+        run: |
+          git clone https://github.com/OpenCloudGaming/OpenNOW.git src
+          git -C src checkout 2d8055fce42f8c99e34bc1ca545f1d525dfc7d85
+          git -C src apply "$GITHUB_WORKSPACE/viet.patch"
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - name: Cài Rust cho Android
+        working-directory: src/android/nvst
+        run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+      - name: Build APK
+        working-directory: src/android
+        run: bash gradlew :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: src/android/app/build/outputs/apk/**/*.apk
