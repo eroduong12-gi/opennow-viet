@@ -1,0 +1,833 @@
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/AndroidAppLocale.kt b/android/app/src/main/java/com/opencloudgaming/opennow/AndroidAppLocale.kt
+index ca25969..ae5441e 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/AndroidAppLocale.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/AndroidAppLocale.kt
+@@ -26,6 +26,7 @@ internal const val ANDROID_APP_LANGUAGE_ROMANIAN = "ro"
+ internal const val ANDROID_APP_LANGUAGE_RUSSIAN = "ru"
+ internal const val ANDROID_APP_LANGUAGE_TURKISH = "tr"
+ internal const val ANDROID_APP_LANGUAGE_SIMPLIFIED_CHINESE = "zh-Hans"
++internal const val ANDROID_APP_LANGUAGE_VIETNAMESE = "vi"
+ 
+ internal val ANDROID_APP_LANGUAGE_TAGS = setOf(
+     ANDROID_APP_LANGUAGE_ENGLISH,
+@@ -43,6 +44,7 @@ internal val ANDROID_APP_LANGUAGE_TAGS = setOf(
+     ANDROID_APP_LANGUAGE_RUSSIAN,
+     ANDROID_APP_LANGUAGE_TURKISH,
+     ANDROID_APP_LANGUAGE_SIMPLIFIED_CHINESE,
++    ANDROID_APP_LANGUAGE_VIETNAMESE,
+ )
+ 
+ internal data class AndroidAppLocaleState(
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowFloatingMenu.kt b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowFloatingMenu.kt
+new file mode 100644
+index 0000000..bc4ced6
+--- /dev/null
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowFloatingMenu.kt
+@@ -0,0 +1,64 @@
++package com.opencloudgaming.opennow
++
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.gestures.detectDragGestures
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.rounded.Close
++import androidx.compose.material.icons.rounded.Menu
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Surface
++import androidx.compose.runtime.*
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.IntOffset
++import androidx.compose.ui.unit.dp
++import kotlin.math.roundToInt
++
++/** Draggable bubble that opens the stream status menu on tap. */
++@Composable
++internal fun StreamFloatingMenu(modifier: Modifier = Modifier, menu: @Composable () -> Unit) {
++    var open by rememberSaveable { mutableStateOf(false) }
++    var x by rememberSaveable { mutableFloatStateOf(0f) } // from the right edge
++    var y by rememberSaveable { mutableFloatStateOf(0f) } // from the vertical centre
++    BoxWithConstraints(modifier.fillMaxSize()) {
++        val size = 46.dp
++        val sizePx = with(LocalDensity.current) { size.toPx() }
++        val minX = (sizePx - constraints.maxWidth).coerceAtMost(0f)
++        val maxY = ((constraints.maxHeight - sizePx) / 2f).coerceAtLeast(0f)
++        if (open) Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { menu() }
++        Surface(
++            modifier = Modifier
++                .align(Alignment.CenterEnd)
++                .offset { IntOffset(x.coerceIn(minX, 0f).roundToInt(), y.coerceIn(-maxY, maxY).roundToInt()) }
++                .size(size)
++                .alpha(if (open) 1f else 0.6f)
++                .streamTouchPassthrough("floating-menu")
++                .pointerInput(minX, maxY) {
++                    detectDragGestures { change, drag ->
++                        change.consume()
++                        x = (x + drag.x).coerceIn(minX, 0f)
++                        y = (y + drag.y).coerceIn(-maxY, maxY)
++                    }
++                }
++                .clickable { open = !open },
++            shape = CircleShape,
++            color = Color(0xE6202622),
++        ) {
++            Box(contentAlignment = Alignment.Center) {
++                Icon(
++                    if (open) Icons.Rounded.Close else Icons.Rounded.Menu,
++                    contentDescription = stringResource(R.string.stream_floating_menu),
++                    tint = Color(0xFF8FEDA6),
++                )
++            }
++        }
++    }
++}
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowSettingsScreens.kt b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowSettingsScreens.kt
+index 9b8a0f5..c594b0d 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowSettingsScreens.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowSettingsScreens.kt
+@@ -826,6 +826,7 @@ private fun SettingsContent(
+                     ChoiceMenuOption(ANDROID_APP_LANGUAGE_ARABIC, stringResource(R.string.app_language_arabic)),
+                     ChoiceMenuOption(ANDROID_APP_LANGUAGE_GERMAN, stringResource(R.string.app_language_german)),
+                     ChoiceMenuOption(ANDROID_APP_LANGUAGE_SPANISH, stringResource(R.string.app_language_spanish)),
++                    ChoiceMenuOption(ANDROID_APP_LANGUAGE_VIETNAMESE, "Tiếng Việt"),
+                     ChoiceMenuOption(ANDROID_APP_LANGUAGE_FRENCH, stringResource(R.string.app_language_french)),
+                     ChoiceMenuOption(ANDROID_APP_LANGUAGE_INDONESIAN, stringResource(R.string.app_language_indonesian)),
+                     ChoiceMenuOption(ANDROID_APP_LANGUAGE_JAPANESE, stringResource(R.string.app_language_japanese)),
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt
+index 9e246ab..89cf27a 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt
+@@ -967,12 +967,9 @@ internal fun StreamScreen(
+             val topNoticePadding = if (statsVisible && state.settings.overlayX() in 0.25f..0.75f &&
+                 (state.settings.streamStatsCustomY ?: 0f) < 0.12f) 48 else 8
+             if (statsVisible) {
+-                PositionedStatusBar(
+-                    settings = state.settings,
+-                    editing = statusBarDragging,
++                StreamFloatingMenu(
+                     modifier = if (touchControlsShortcutAvailable && !streamOverlayOpen) Modifier.zIndex(1f) else Modifier,
+-                    onMove = { x, y -> viewModel.updateSettings(state.settings.copy(streamStatsCustomX = x, streamStatsCustomY = y)) },
+-                ) { position ->
++                ) {
+                     StreamStatsPill(
+                         appearance = state.settings.overlay,
+                         streamStats = streamStats,
+@@ -991,7 +988,6 @@ internal fun StreamScreen(
+                             { touchControlsHidden = !touchControlsHidden }
+                         } else null,
+                         touchControlsToggleEnabled = !streamOverlayOpen,
+-                        modifier = position,
+                     )
+                 }
+             }
+diff --git a/android/app/src/main/res/values-vi/strings.xml b/android/app/src/main/res/values-vi/strings.xml
+new file mode 100644
+index 0000000..ad3b3b2
+--- /dev/null
++++ b/android/app/src/main/res/values-vi/strings.xml
+@@ -0,0 +1,678 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="nav_store">Cửa hàng</string>
++    <string name="nav_search">Tìm kiếm</string>
++    <string name="nav_library">Thư viện</string>
++    <string name="nav_settings">Cài đặt</string>
++    <string name="settings_section_language">Ngôn ngữ</string>
++    <string name="stream_floating_menu">Menu nổi</string>
++    <string name="stream_panel_title">Điều khiển stream</string>
++    <string name="stream_panel_exit">Thoát</string>
++    <string name="stream_panel_keyboard">Bàn phím</string>
++    <string name="stream_panel_done">Xong</string>
++    <string name="stream_panel_expand">Mở rộng bảng điều khiển</string>
++    <string name="stream_panel_collapse">Thu nhỏ bảng điều khiển</string>
++    <string name="stream_panel_more_controls">Thêm tùy chọn</string>
++    <string name="stream_panel_less_controls">Ít tùy chọn hơn</string>
++    <string name="stream_panel_section_display">Hiển thị</string>
++    <string name="stream_panel_section_input">Điều khiển</string>
++    <string name="stream_panel_section_support">Hỗ trợ</string>
++    <string name="stream_panel_section_touch_layout">Bố cục cảm ứng</string>
++    <string name="stream_panel_audio">Âm thanh</string>
++    <string name="stream_panel_audio_muted">Đã tắt tiếng</string>
++    <string name="stream_panel_status_bar">Thanh trạng thái</string>
++    <string name="stream_panel_status_bar_summary">%1$s · %2$d mục</string>
++    <string name="stream_panel_sharpening">Làm nét hình</string>
++    <string name="stream_panel_sharpening_amount">Độ nét</string>
++    <string name="stream_panel_stretch_to_fit">Kéo giãn vừa màn hình</string>
++    <string name="stream_panel_bitrate_live_badge">Trực tiếp</string>
++    <string name="stream_panel_bitrate_live_summary">Phiên này đang dùng %1$d Mbps</string>
++    <string name="stream_panel_microphone">Micro</string>
++    <string name="stream_panel_microphone_permission">Cần cấp quyền</string>
++    <string name="stream_panel_steam_menu">Menu Steam</string>
++    <string name="stream_panel_steam_menu_summary">Gửi phím Home tới máy đang stream</string>
++    <string name="stream_panel_controller_mouse">Con trỏ (cần phải)</string>
++    <string name="stream_panel_finger_mouse">Chuột bằng ngón tay</string>
++    <string name="stream_panel_direct_click">Chạm để nhấp</string>
++    <string name="stream_panel_touch_controller">Tay cầm cảm ứng</string>
++    <string name="stream_panel_joysticks">Cần analog</string>
++    <string name="stream_panel_joystick_fixed">Cố định</string>
++    <string name="stream_panel_joystick_dynamic">Linh động</string>
++    <string name="stream_panel_vibration">Rung</string>
++    <string name="stream_panel_vibration_summary">Rung tay cầm nếu có, nếu không thì rung máy</string>
++    <string name="stream_panel_phone_rumble">Rung điện thoại thay thế</string>
++    <string name="stream_panel_mouse_mode">Chế độ chuột bằng tay cầm</string>
++    <string name="stream_panel_mouse_mode_summary">Cần trái di chuyển · cần phải cuộn · A/B nhấp</string>
++    <string name="stream_panel_drag_edit">Kéo để chỉnh</string>
++    <string name="stream_panel_reset_layout">Đặt lại bố cục cảm ứng</string>
++    <string name="stream_panel_reset_layout_summary">Đưa về vị trí mặc định</string>
++    <string name="stream_panel_layout_scale">Tỉ lệ bố cục</string>
++    <string name="stream_panel_button_size">Cỡ nút</string>
++    <string name="stream_panel_opacity">Độ mờ</string>
++    <string name="stream_panel_edge_padding">Lề cạnh</string>
++    <string name="stream_panel_bottom_padding">Lề dưới</string>
++    <string name="stream_panel_left_position">Vị trí trái</string>
++    <string name="stream_panel_right_position">Vị trí phải</string>
++    <string name="stream_panel_touch_skin">Giao diện nút</string>
++    <string name="stream_panel_section_motion_aiming">Ngắm bằng chuyển động</string>
++    <string name="stream_panel_keyboard_overlay">Bàn phím và chuột trên màn hình</string>
++    <string name="settings_section_stream">Stream</string>
++    <string name="settings_section_interface">Giao diện</string>
++    <string name="settings_section_stream_quality">Chất lượng</string>
++    <string name="settings_section_stream_video">Video</string>
++    <string name="settings_section_stream_connection">Kết nối</string>
++    <string name="settings_section_audio_keyboard">Âm thanh và bàn phím</string>
++    <string name="settings_section_pointer_input">Con trỏ</string>
++    <string name="settings_section_controller_touch">Tay cầm và cảm ứng</string>
++    <string name="settings_section_physical_input">Tay cầm và bàn phím rời</string>
++    <string name="settings_section_appearance">Giao diện hiển thị</string>
++    <string name="settings_section_library_navigation">Thư viện và điều hướng</string>
++    <string name="settings_section_status_bar">Thanh trạng thái</string>
++    <string name="settings_section_sounds_sessions">Âm thanh và phiên chơi</string>
++    <string name="settings_section_nerd_tools">Công cụ nâng cao</string>
++    <string name="settings_section_thanks">Cảm ơn</string>
++    <string name="settings_section_setup">Thiết lập</string>
++    <string name="settings_section_recording_output">Video đã ghi</string>
++    <string name="settings_resolution">Độ phân giải</string>
++    <string name="settings_bitrate">Bitrate Mbps</string>
++    <string name="settings_color">Màu sắc</string>
++    <string name="settings_region">Khu vực</string>
++    <string name="settings_microphone">Micro</string>
++    <string name="settings_accent">Màu nhấn</string>
++    <string name="settings_donate">Ủng hộ</string>
++    <string name="settings_reset_title">Đặt lại cài đặt và dữ liệu ứng dụng?</string>
++    <string name="settings_category_general">Chung</string>
++    <string name="settings_category_stream">Stream</string>
++    <string name="settings_category_stream_summary">Độ phân giải, FPS, codec, HDR, proxy</string>
++    <string name="settings_category_input">Điều khiển</string>
++    <string name="settings_category_interface">Giao diện</string>
++    <string name="settings_category_advanced">Nâng cao</string>
++    <string name="dev_section_stream">Stream</string>
++    <string name="dev_section_interface">Giao diện</string>
++    <string name="action_play">Chơi</string>
++    <string name="action_resume">Tiếp tục</string>
++    <string name="action_save">Lưu</string>
++    <string name="action_cancel">Hủy</string>
++    <string name="action_retry">Thử lại</string>
++    <string name="account_sign_out">Đăng xuất</string>
++    <string name="common_on">Bật</string>
++    <string name="common_off">Tắt</string>
++    <string name="action_back">Quay lại</string>
++    <string name="action_close">Đóng</string>
++    <string name="launch_page_store">Cửa hàng</string>
++    <string name="launch_page_library">Thư viện</string>
++    <string name="setup_action_back">Quay lại</string>
++    <string name="setup_background_off">Tắt</string>
++    <string name="setup_play_touch_off">Tắt</string>
++    <string name="setup_play_fake_input">Điều khiển</string>
++    <string name="setup_summary_on">Bật</string>
++    <string name="setup_summary_off">Tắt</string>
++    <string name="settings_category_recording">Ghi hình</string>
++    <string name="controls_title">Nút trên màn hình</string>
++    <string name="stream_touch_quick_controls">Nút trên màn hình</string>
++    <string name="settings_donation_banner">Sự ủng hộ giúp dự án tiếp tục phát triển</string>
++    <string name="boosteroid_end_session">Kết thúc phiên</string>
++    <string name="space_ui_back">Quay lại</string>
++    <string name="overlay_title">Lớp phủ</string>
++    <string name="settings_group_gameplay">Chơi game</string>
++    <string name="settings_group_app">Ứng dụng</string>
++    <string name="bug_report_inbox_cancel">Hủy</string>
++    <string name="touch_editor_close">Đóng</string>
++    <string name="touch_editor_save">Lưu</string>
++    <string name="touch_editor_cancel">Hủy</string>
++    <string name="settings_account_services">Tài khoản và dịch vụ</string>
++    <string name="settings_app_language">Ngôn ngữ ứng dụng</string>
++    <string name="settings_category_account">Tài khoản</string>
++    <string name="settings_category_about">Giới thiệu</string>
++    <string name="settings_category_developer">Tùy chọn nhà phát triển</string>
++    <string name="settings_show_controller_prompt_again">Hiện lại gợi ý tay cầm</string>
++    <string name="settings_show_card_titles">Hiện tên game</string>
++    <string name="settings_clear_cache">Xóa bộ nhớ đệm</string>
++    <string name="settings_reset_tutorial">Đặt lại hướng dẫn</string>
++    <string name="settings_reset_settings">Đặt lại cài đặt</string>
++    <string name="settings_reset_and_relaunch">Đặt lại và mở lại</string>
++    <string name="stream_no_active">Không có stream nào</string>
++    <string name="stream_back_to_library">Về thư viện</string>
++    <string name="stream_end_cloud_session">Kết thúc phiên đám mây</string>
++    <string name="stream_guide_press_done">Nhấn Xong</string>
++    <string name="stream_controller_detected">Đã nhận tay cầm</string>
++    <string name="stream_controller_show_touch_controls">Hiện nút cảm ứng</string>
++    <string name="stream_statusbar_show_touch_controls">Hiện nút cảm ứng</string>
++    <string name="stream_keyboard_mouse_detected">Đã nhận bàn phím hoặc chuột</string>
++    <string name="stream_input_switch_keyboard_mouse">Chuyển sang bàn phím và chuột</string>
++    <string name="stream_input_stay_native_touch">Giữ cảm ứng gốc</string>
++    <string name="stream_input_switch_native_touch">Chuyển sang cảm ứng gốc</string>
++    <string name="stream_input_keep_keyboard_mouse">Giữ bàn phím và chuột</string>
++    <string name="stream_statusbar_custom_position">Tùy chỉnh</string>
++    <string name="stream_preset_custom">Tùy chỉnh</string>
++    <string name="stream_statusbar_drag_mode">Chế độ kéo thanh trạng thái</string>
++    <string name="stream_panel_section_touch_controller">Tay cầm</string>
++    <string name="settings_haptics_output_controller">Tay cầm</string>
++    <string name="stream_input_use_controller">Tay cầm</string>
++    <string name="stream_panel_key_enter">Enter</string>
++    <string name="stream_keyboard_clear_confirm_title">Xóa chữ đã nhập?</string>
++    <string name="stream_keyboard_clear_never_ask_again">Đừng bao giờ hỏi lại</string>
++    <string name="settings_multi_controller">Nhiều tay cầm</string>
++    <string name="settings_browser_client_mode">Chế độ giống trang web</string>
++    <string name="stream_touch_builtin_title">Game có sẵn cảm ứng</string>
++    <string name="stream_touch_builtin_active">Đang dùng cảm ứng của game</string>
++    <string name="settings_haptics_output">Đầu ra rung</string>
++    <string name="settings_haptics_output_auto">Tự động</string>
++    <string name="settings_haptics_output_device">Điện thoại</string>
++    <string name="stream_mouse_mode_title">Chế độ chuột bằng tay cầm</string>
++    <string name="stream_touch_controls_title">Nút cảm ứng</string>
++    <string name="stream_report_problem_title">Báo lỗi</string>
++    <string name="stream_joysticks_title">Cần analog</string>
++    <string name="stream_joysticks_dynamic">Vị trí linh động</string>
++    <string name="stream_joysticks_dynamic_off">Dùng tâm cố định đã lưu</string>
++    <string name="stream_joysticks_aim_mode">Ngắm bằng cảm ứng</string>
++    <string name="stream_joysticks_lock_joystick">Khóa cần analog</string>
++    <string name="stream_joysticks_lock_zone">Khóa vùng / ngắm cảm ứng</string>
++    <string name="stream_joysticks_aim_zone_scale">Cỡ vùng ngắm</string>
++    <string name="stream_joysticks_aim_zone_sensitivity">Độ nhạy vùng ngắm</string>
++    <string name="stream_joysticks_stick_size">Cỡ cần</string>
++    <string name="stream_joysticks_dead_zone">Vùng chết</string>
++    <string name="stream_statusbar_title">Thanh trạng thái</string>
++    <string name="stream_statusbar_appearance">Giao diện</string>
++    <string name="controls_appearance">Giao diện</string>
++    <string name="stream_statusbar_background">Nền thanh trạng thái</string>
++    <string name="stream_statusbar_background_opacity">Độ đậm nền</string>
++    <string name="stream_statusbar_position">Vị trí</string>
++    <string name="stream_statusbar_items">Mục hiển thị</string>
++    <string name="stream_statusbar_metric_ping">Ping</string>
++    <string name="stream_statusbar_metric_bitrate">Bitrate</string>
++    <string name="stream_statusbar_metric_battery">Pin</string>
++    <string name="stream_statusbar_metric_session_battery">Pin trong phiên</string>
++    <string name="stream_statusbar_metric_playtime">Thời gian chơi</string>
++    <string name="stream_statusbar_metric_connection">Kết nối</string>
++    <string name="stream_statusbar_metric_resolution">Độ phân giải</string>
++    <string name="stream_statusbar_metric_codec">Codec</string>
++    <string name="settings_codec">Codec</string>
++    <string name="stream_statusbar_metric_server">Máy chủ</string>
++    <string name="stream_statusbar_metric_loss">Mất gói</string>
++    <string name="stream_statusbar_metric_keyboard">Bàn phím</string>
++    <string name="stream_exit_eyebrow">Quản lý phiên</string>
++    <string name="stream_exit_title">Thoát stream?</string>
++    <string name="stream_exit_keep_playing">Chơi tiếp</string>
++    <string name="stream_exit_confirm">Thoát stream</string>
++    <string name="stream_quality_good">tốt</string>
++    <string name="stream_quality_fair">khá</string>
++    <string name="stream_quality_poor">kém</string>
++    <string name="settings_low_latency_game_audio">Âm thanh game độ trễ thấp</string>
++    <string name="settings_keyboard_layout">Bố cục bàn phím</string>
++    <string name="settings_game_language">Ngôn ngữ game</string>
++    <string name="settings_clipboard_paste">Dán từ bộ nhớ tạm</string>
++    <string name="settings_mouse_lock">Khóa chuột</string>
++    <string name="settings_physical_stick_dead_zone">Vùng chết cần analog</string>
++    <string name="settings_physical_trigger_dead_zone">Vùng chết cò</string>
++    <string name="settings_physical_stick_sensitivity">Độ nhạy cần analog</string>
++    <string name="settings_physical_invert_mouse_x">Đảo trục X của chuột</string>
++    <string name="settings_physical_invert_mouse_y">Đảo trục Y của chuột</string>
++    <string name="settings_physical_swap_ab">Đổi nút A và B</string>
++    <string name="settings_physical_swap_xy">Đổi nút X và Y</string>
++    <string name="settings_custom_navigation_background">Nền điều hướng tùy chỉnh</string>
++    <string name="settings_show_session_report">Hiện báo cáo phiên</string>
++    <string name="settings_aspect_ratio">Tỉ lệ khung hình</string>
++    <string name="settings_stream_preset">Cấu hình stream</string>
++    <string name="stream_preset_recommended">Khuyên dùng</string>
++    <string name="stream_preset_low_data_saver">Thấp (tiết kiệm dữ liệu)</string>
++    <string name="stream_preset_medium">Trung bình</string>
++    <string name="stream_preset_high">Cao</string>
++    <string name="settings_av1_ten_bit_badge">Chỉ H.264/H.265</string>
++    <string name="settings_hdr">HDR (Performance &amp; Ultimate)</string>
++    <string name="settings_session_proxy">Proxy cho phiên</string>
++    <string name="settings_session_proxy_url">URL proxy</string>
++    <string name="settings_codec_diagnostics_copy">Sao chép thông tin codec</string>
++    <string name="settings_codec_diagnostics_copied">Đã sao chép thông tin codec</string>
++    <string name="settings_codec_diagnostics_unavailable">Chưa kiểm tra codec.</string>
++    <string name="settings_session_proxy_warning_title">Bật proxy cho phiên?</string>
++    <string name="settings_session_proxy_warning_enable">Bật proxy</string>
++    <string name="settings_experimental_streaming">Thử nghiệm</string>
++    <string name="settings_experimental_streaming_warning">Thích mạo hiểm?</string>
++    <string name="settings_network_adjustment_fixed">Cố định độ phân giải và FPS</string>
++    <string name="settings_network_adjustment_custom">Tùy chỉnh (thử nghiệm)</string>
++    <string name="settings_dynamic_minimum_bitrate">Bitrate tối thiểu yêu cầu</string>
++    <string name="settings_hdr_ten_bit_badge">Không dùng được với HDR</string>
++    <string name="settings_battery_optimization_title">Tối ưu pin</string>
++    <string name="settings_dynamic_color">Dùng màu hệ thống</string>
++    <string name="settings_local_apps">Thêm ứng dụng của tôi</string>
++    <string name="settings_default_launcher_action">Chọn trình khởi chạy</string>
++    <string name="settings_default_launcher_selected">OpenNOW đang là mặc định</string>
++    <string name="settings_default_launcher_manage">Quản lý</string>
++    <string name="settings_touch_skin">Giao diện tay cầm cảm ứng</string>
++    <string name="settings_touch_skin_tint">Màu tay cầm cảm ứng</string>
++    <string name="settings_touch_button_labels">Chữ trên nút</string>
++    <string name="settings_touch_face_size">Cỡ nút mặt</string>
++    <string name="settings_touch_dpad_size">Cỡ D-pad</string>
++    <string name="settings_touch_shoulders_size">Cỡ nút cò và vai</string>
++    <string name="settings_touch_center_size">Cỡ nút menu và bấm cần</string>
++    <string name="settings_touch_left_stick_size">Cỡ cần trái</string>
++    <string name="settings_touch_right_stick_size">Cỡ cần phải</string>
++    <string name="settings_touch_stick_knob_size">Cỡ đầu cần</string>
++    <string name="settings_touch_visible_controls">Nút hiển thị</string>
++    <string name="settings_touch_control_face">Nút mặt</string>
++    <string name="settings_touch_control_dpad">D-pad</string>
++    <string name="settings_touch_control_left_stick">Cần trái</string>
++    <string name="settings_touch_control_right_stick">Cần phải hoặc vùng ngắm</string>
++    <string name="settings_touch_control_shoulders">Cò và nút vai</string>
++    <string name="settings_touch_control_thumb">L3 và R3</string>
++    <string name="settings_touch_control_menu">Start và Select</string>
++    <string name="settings_touch_extra_buttons">Nút lập trình được</string>
++    <string name="settings_touch_extra_button_size">Cỡ nút lập trình</string>
++    <string name="settings_touch_gyro">Ngắm bằng con quay</string>
++    <string name="settings_touch_gyro_sensitivity">Độ nhạy con quay</string>
++    <string name="settings_touch_gyro_dead_zone">Vùng chết con quay</string>
++    <string name="settings_touch_gyro_smoothing">Làm mượt con quay</string>
++    <string name="settings_touch_gyro_invert_horizontal">Đảo chiều ngang con quay</string>
++    <string name="settings_touch_gyro_invert_vertical">Đảo chiều dọc con quay</string>
++    <string name="settings_library_hero">Banner nổi bật ở thư viện</string>
++    <string name="settings_landscape_new_games">Banner game mới khi xoay ngang</string>
++    <string name="settings_launch_page">Trang khi mở app</string>
++    <string name="settings_disable_update_checking">Tắt kiểm tra cập nhật</string>
++    <string name="settings_nerd_mode">Tùy chọn nâng cao</string>
++    <string name="settings_expressive_ui">Kiểu thẻ sinh động</string>
++    <string name="settings_live_selected_outlines">Thêm viền cho game</string>
++    <string name="settings_absolute_cinema_effects">Bật hiệu ứng trên viền</string>
++    <string name="settings_im_crazy">Hiệu ứng khắp nơi</string>
++    <string name="settings_nerd_catalog_background">Nền danh mục</string>
++    <string name="settings_catalog_background_image">Ảnh nền</string>
++    <string name="settings_catalog_background_image_custom">Ảnh tùy chọn</string>
++    <string name="settings_catalog_background_built_in">Nền có sẵn</string>
++    <string name="settings_tv_safe_area">Lề màn hình</string>
++    <string name="settings_compact_cards">Thẻ game gọn</string>
++    <string name="settings_show_premium_marker">Hiện dấu premium</string>
++    <string name="settings_card_size">Cỡ thẻ game</string>
++    <string name="settings_hide_stream_buttons">Ẩn nút khi stream</string>
++    <string name="settings_stream_keyboard_button">Nút bàn phím trên màn hình</string>
++    <string name="settings_show_stats">Mặc định hiện thanh trạng thái</string>
++    <string name="settings_stats_position">Vị trí bảng thông số</string>
++    <string name="settings_hide_server_selector">Ẩn chọn máy chủ</string>
++    <string name="settings_button_press_tones">Âm khi nhấn nút</string>
++    <string name="settings_stream_intro_music">Phát nhạc mở đầu</string>
++    <string name="settings_stream_intro_music_start">Nhạc mở đầu bắt đầu</string>
++    <string name="settings_stretch_stream_to_fit">Kéo giãn stream đầy màn hình</string>
++    <string name="settings_session_counter">Hẹn giờ phiên thông minh</string>
++    <string name="settings_thanks_darkevilpt">DarkevilPT</string>
++    <string name="settings_thanks_darkevilpt_note">Hỗ trợ từ cộng đồng</string>
++    <string name="settings_donate_link_copied">Đã sao chép liên kết ủng hộ</string>
++    <string name="settings_cloud_gsync">Yêu cầu Cloud G-Sync / VRR</string>
++    <string name="settings_account_services_summary">Hồ sơ, gói thành viên, lưu trữ và kho game</string>
++    <string name="settings_category_general_summary">Cập nhật, quyền riêng tư và dữ liệu ứng dụng</string>
++    <string name="settings_category_input_summary">Micro, chuột, bàn phím, cảm ứng, rung</string>
++    <string name="settings_category_interface_summary">Giao diện, thư viện, thanh trạng thái và âm thanh</string>
++    <string name="settings_category_account_summary">Đăng nhập, ghép TV, lưu trữ, kho đã kết nối</string>
++    <string name="settings_category_advanced_summary">Tùy chọn nâng cao, thử nghiệm, chẩn đoán và nhật ký</string>
++    <string name="settings_category_developer_summary">Đặt lại, kiểm tra môi trường chạy và dựng lại dữ liệu</string>
++    <string name="settings_show_controller_prompt_again_desc">Hiện lại lời nhắc nút cảm ứng ở lần stream sau. Tay cầm không bị ảnh hưởng.</string>
++    <string name="settings_category_about_summary">Phiên bản, ghi công và hỗ trợ</string>
++    <string name="stream_background_notification">Stream vẫn chạy khi tắt màn hình</string>
++    <string name="stream_controller_hidden">Nút trên màn hình đã ẩn vì có tay cầm rời được kết nối.</string>
++    <string name="stream_keyboard_mouse_detected_body">Bạn đang dùng cảm ứng gốc. Chuyển sang bàn phím và chuột cho phiên này?</string>
++    <string name="stream_keyboard_mouse_disconnected">Bàn phím và chuột đã ngắt kết nối</string>
++    <string name="stream_keyboard_mouse_disconnected_body">Bạn đang dùng bàn phím và chuột. Quay lại cảm ứng gốc cho phiên này?</string>
++    <string name="stream_panel_bitrate_next_session_hint">Cài đặt › Stream chỉ áp dụng cho phiên sau</string>
++    <string name="stream_keyboard_clear_confirm_body">Thao tác này xóa ô nhập đang chọn trong game.</string>
++    <string name="stream_panel_controller_mouse_summary">A nhấp · B nhấp phải · cần trái trở về tay cầm</string>
++    <string name="stream_panel_controller_mouse_description">Dùng cho hộp thoại trình khởi chạy. Nhấp vào chỗ trống con trỏ vẫn hoạt động.</string>
++    <string name="settings_tv_controller_mouse_auto_arm">Con trỏ khởi chạy trên TV khi bắt đầu stream</string>
++    <string name="settings_hold_select_mouse">Giữ Select để bật/tắt chế độ chuột</string>
++    <string name="stream_controller_mouse_on">Đã bật chế độ chuột · Cần trái di chuyển con trỏ</string>
++    <string name="stream_controller_mouse_off">Đã tắt chế độ chuột · Khôi phục điều khiển game</string>
++    <string name="stream_mouse_mode_subtitle">Cả hai cần điều khiển chuột cho đến khi bạn tắt chế độ này</string>
++    <string name="stream_touch_controls_subtitle">Bố cục tay cầm, cần analog và rung</string>
++    <string name="stream_report_problem_subtitle">Chạy kiểm tra và gửi chẩn đoán đã ẩn thông tin</string>
++    <string name="stream_joysticks_subtitle">Tinh chỉnh cần analog cảm ứng</string>
++    <string name="stream_joysticks_dynamic_on">Bắt đầu ngay giữa dưới ngón cái</string>
++    <string name="stream_joysticks_lock_zone_summary">Kéo bất kỳ đâu trong vùng bên phải để ngắm nhanh.</string>
++    <string name="stream_statusbar_subtitle">Chọn bố cục và thông tin hiển thị</string>
++    <string name="stream_exit_caveat">Phiên chơi đám mây hiện tại sẽ bị đóng.</string>
++    <string name="settings_physical_invert_stick_x">Đảo trục X của cần</string>
++    <string name="settings_physical_invert_stick_y">Đảo trục Y của cần</string>
++    <string name="settings_physical_swap_movement_keys">Hoán đổi WASD và phím mũi tên</string>
++    <string name="settings_physical_reset">Đặt lại cài đặt điều khiển rời</string>
++    <string name="settings_navigation_background_opacity">Độ đậm nền điều hướng</string>
++    <string name="settings_show_session_report_desc">Hiện tóm tắt chất lượng sau mỗi lần stream.</string>
++    <string name="settings_av1_ten_bit_hint">AV1 dùng màu 8-bit. Chọn H.265 để có 10-bit và HDR trên màn hình hỗ trợ.</string>
++    <string name="settings_dynamic_network_adjustment">Điều chỉnh theo tình trạng mạng</string>
++    <string name="settings_advanced_controller_customization">Tùy chỉnh tay cầm nâng cao</string>
++    <string name="settings_advanced_controller_customization_desc">Gán nút, ẩn/hiện, con quay, kích cỡ, độ mờ và bố cục.</string>
++    <string name="settings_microphone_permission_denied">Chưa cấp quyền micro. OpenNOW sẽ không truyền âm thanh micro.</string>
++    <string name="settings_default_launcher">Đặt làm trình khởi chạy mặc định</string>
++    <string name="settings_touch_button_labels_desc">Tắt đi để ẩn chữ trên nút khi bạn đã quen vị trí.</string>
++    <string name="settings_touch_visible_controls_desc">Ẩn cụm nút không cần. Nút đã ẩn sẽ không nhận chạm.</string>
++    <string name="settings_touch_gyro_desc">Nghiêng điện thoại để ngắm như di chuột.</string>
++    <string name="settings_touch_gyro_unavailable">Thiết bị này không có con quay hồi chuyển.</string>
++    <string name="settings_library_hero_desc">Banner xoay vòng phía trên Thư viện khi cầm dọc.</string>
++    <string name="settings_landscape_new_games_desc">Hiện banner game mới thêm khi xoay ngang.</string>
++    <string name="settings_absolute_cinema_effects_desc">Tạo chuyển động viền ngoài, tách biệt với viền tĩnh.</string>
++    <string name="settings_nerd_catalog_background_desc">Hiện ảnh nền sau Cửa hàng và Thư viện trên thiết bị cầm tay.</string>
++    <string name="settings_show_favorite_icon">Hiện biểu tượng yêu thích trên thẻ game</string>
++    <string name="settings_show_favorite_icon_desc">Hiện nút yêu thích trên thẻ game ở điện thoại, máy cầm tay và TV.</string>
++    <string name="settings_card_size_desc">Đổi cỡ thẻ ở Cửa hàng, Chơi tiếp và Thư viện.</string>
++    <string name="settings_stream_keyboard_button_desc">Hiện biểu tượng bàn phím nhỏ trên thanh trạng thái.</string>
++    <string name="settings_button_press_tones_desc">Phát âm ngắn khi điều hướng và bấm nút.</string>
++    <string name="settings_queue_ready_music">Phát nhạc khi hết hàng chờ</string>
++    <string name="settings_thanks_body">Cảm ơn những người đã giúp OpenNOW tốt hơn.</string>
++    <string name="settings_native_streamer">Trình stream gốc (thử nghiệm)</string>
++    <string name="settings_native_streamer_desc">Can thiệp bộ giải mã phần cứng để giảm độ trễ. Có thể không ổn định.</string>
++    <string name="settings_show_store_labels">Hiện nhãn cửa hàng</string>
++    <string name="settings_background_style">Nền ứng dụng</string>
++    <string name="settings_background_wallpaper">Hình nền</string>
++    <string name="settings_background_system_wallpaper">Hình nền hệ thống</string>
++    <string name="stream_stats_session_battery_unknown">Đã dùng --</string>
++    <string name="settings_backup_create">Tạo bản sao lưu cài đặt</string>
++    <string name="settings_backup_restore">Khôi phục cài đặt</string>
++    <string name="settings_backup_restore_title">Khôi phục cài đặt ứng dụng?</string>
++    <string name="settings_backup_saved">Đã lưu bản sao lưu</string>
++    <string name="settings_backup_save_failed">Không lưu được bản sao lưu</string>
++    <string name="settings_backup_invalid">Bản sao lưu không hợp lệ hoặc không tương thích</string>
++    <string name="settings_backup_restored">Đã khôi phục cài đặt</string>
++    <string name="settings_backup_restore_failed">Không khôi phục được cài đặt</string>
++    <string name="settings_run_setup_again">Chạy lại thiết lập</string>
++    <string name="settings_run_setup_again_desc">Xem lại giao diện, chất lượng stream, điều khiển, trạng thái và báo lỗi</string>
++    <string name="settings_above_recommendation">Cài đặt đang cao hơn mức khuyến nghị</string>
++    <string name="settings_background_activity">Hoạt động nền</string>
++    <string name="settings_background_activity_optimized">Tối ưu (có thể bị ngắt khi chạy nền)</string>
++    <string name="settings_background_activity_unlimited">Không giới hạn (được chạy nền)</string>
++    <string name="settings_clear_cache_title">Xóa bộ nhớ đệm game?</string>
++    <string name="settings_connection_help">Trợ giúp kết nối</string>
++    <string name="settings_copy_logs">Sao chép nhật ký</string>
++    <string name="settings_copied_logs">Đã sao chép nhật ký</string>
++    <string name="settings_export_logs">Xuất nhật ký</string>
++    <string name="settings_exported_logs">Đã xuất</string>
++    <string name="settings_developer_label">Nhà phát triển</string>
++    <string name="settings_no_storage_addon">Tài khoản này chưa có gói lưu trữ.</string>
++    <string name="settings_release_notes">Ghi chú phát hành</string>
++    <string name="settings_select_provider">Chọn nhà cung cấp GeForce NOW cho tài khoản mới.</string>
++    <string name="settings_storage_usage">Dung lượng đã dùng</string>
++    <string name="settings_store_connections">Kết nối kho game</string>
++    <string name="settings_upload_logs_qr">Tải nhật ký lên và hiện mã QR</string>
++    <string name="stream_diag_confirm_title">Gửi thông tin chẩn đoán stream?</string>
++    <string name="stream_diag_send">Gửi chẩn đoán</string>
++    <string name="stream_no_local_stream">OpenNOW hiện không có stream nào đang gắn.</string>
++    <string name="stream_profile_changed_title">Cấu hình stream đã đổi</string>
++    <string name="stream_profile_changed_why">Nguyên nhân</string>
++    <string name="stream_profile_sending">Đang gửi báo cáo và dữ liệu chẩn đoán…</string>
++    <string name="stream_profile_settings_unchanged">Cài đặt stream đã lưu không bị thay đổi.</string>
++    <string name="stream_session_active_title">Đang có phiên đám mây hoạt động</string>
++    <string name="stream_session_terminate_start">Kết thúc và bắt đầu mới</string>
++    <string name="stream_text_placeholder">Nhập hoặc sửa chữ</string>
++    <string name="settings_useless_mascot">Thêm linh vật cho vui</string>
++    <string name="settings_useless_mascot_delay">Kích hoạt khi không thao tác</string>
++    <string name="settings_category_recording_summary">Bitrate, tốc độ khung hình và độ nét</string>
++    <string name="stream_record_start">Ghi</string>
++    <string name="stream_record_stop">Dừng</string>
++    <string name="stream_record_starting">Đang bắt đầu…</string>
++    <string name="stream_record_saving">Đang lưu…</string>
++    <string name="stream_record_unavailable">Chỉ ghi được sau khung hình SDR đầu tiên; chưa hỗ trợ HDR.</string>
++    <string name="stream_record_failed">Không bắt đầu hoặc lưu được bản ghi.</string>
++    <string name="stream_record_folder_failed">Không lưu được vào thư mục ghi. Chọn thư mục cho phép ghi trong cài đặt Ghi hình.</string>
++    <string name="stream_record_folder_permission_failed">Không giữ được quyền vào thư mục đó. Hãy chọn thư mục khác.</string>
++    <string name="settings_recording_folder">Lưu bản ghi vào</string>
++    <string name="settings_recording_folder_choose">Chọn thư mục</string>
++    <string name="settings_recording_folder_not_set">Chọn một lần để tự lưu các bản ghi sau</string>
++    <string name="settings_recording_folder_selected">Thư mục đã chọn</string>
++    <string name="settings_recording_next_session_hint">Áp dụng cho lần ghi sau. Bản ghi giữ độ phân giải của stream.</string>
++    <string name="settings_recording_auto_bitrate">Bitrate tự động</string>
++    <string name="settings_recording_auto_bitrate_desc">Chọn bitrate theo độ phân giải stream và FPS ghi.</string>
++    <string name="settings_recording_bitrate">Bitrate ghi hình</string>
++    <string name="settings_recording_bitrate_unit">Mbps</string>
++    <string name="settings_recording_bitrate_desc">Giá trị cao nét hơn nhưng file lớn hơn.</string>
++    <string name="settings_recording_fps">Tốc độ khung hình ghi</string>
++    <string name="settings_recording_fps_desc">Không vượt quá FPS của stream; không nội suy khung hình.</string>
++    <string name="settings_recording_fps_auto">Tự động (tối đa 60 FPS)</string>
++    <string name="settings_recording_sharpness">Độ nét video ghi</string>
++    <string name="settings_recording_sharpness_amount">Độ nét</string>
++    <string name="settings_recording_sharpness_amount_desc">Dùng mức nhẹ để tránh quầng quanh viền.</string>
++    <string name="stream_statusbar_touch_controls_button">Phím tắt nút cảm ứng</string>
++    <string name="stream_statusbar_hide_touch_controls">Ẩn nút cảm ứng</string>
++    <string name="profile_menu_description">Mở hồ sơ tài khoản</string>
++    <string name="profile_username">Tên người dùng</string>
++    <string name="profile_tier">Hạng</string>
++    <string name="profile_email">Email</string>
++    <string name="profile_account_options">Tùy chọn tài khoản</string>
++    <string name="profile_not_available">Không có</string>
++    <string name="app_name">OpenNOW</string>
++    <string name="accent_opennow">OpenNOW</string>
++    <string name="action_close_opennow">Đóng OpenNOW</string>
++    <string name="status_starting_opennow">Đang mở OpenNOW</string>
++    <string name="login_tv_title">Dùng mã này để đăng nhập</string>
++    <string name="login_tv_waiting">Đang chờ đăng nhập</string>
++    <string name="boosteroid_waiting_for_sign_in">Đang chờ đăng nhập</string>
++    <string name="tv_pair_starting">Đang bắt đầu ghép nối…</string>
++    <string name="tv_pair_settings_title">Ghép nối TV</string>
++    <string name="tv_pair_phone_title">Ghép với TV</string>
++    <string name="tv_pair_phone_sign_in">Đăng nhập TV</string>
++    <string name="tv_pair_phone_forget">Quên TV</string>
++    <string name="tv_pair_scan_qr">Quét QR trên TV</string>
++    <string name="tv_pair_find_tv">Tìm TV</string>
++    <string name="tv_pair_discovering">Đang tìm…</string>
++    <string name="tv_pair_code">Mã TV</string>
++    <string name="tv_pair_pair_action">Ghép</string>
++    <string name="search_games">Tìm game</string>
++    <string name="search_settings">Tìm cài đặt</string>
++    <string name="app_language_system_default">Theo hệ thống</string>
++    <string name="app_language_english">English</string>
++    <string name="app_language_german">Deutsch</string>
++    <string name="app_language_spanish">Español</string>
++    <string name="app_language_french">Français</string>
++    <string name="app_language_indonesian">Bahasa Indonesia</string>
++    <string name="app_language_dutch">Nederlands</string>
++    <string name="app_language_polish">Polski</string>
++    <string name="app_language_portuguese">Português</string>
++    <string name="dev_section_flows">Quy trình và lời nhắc</string>
++    <string name="dev_section_catalog">Danh mục và cửa hàng</string>
++    <string name="dev_section_diagnostics">Chẩn đoán</string>
++    <string name="dev_section_danger">Thao tác xóa</string>
++    <string name="dev_action_reset">Đặt lại</string>
++    <string name="action_reset">Đặt lại</string>
++    <string name="stream_menu_shortcut_reset">Đặt lại</string>
++    <string name="touch_icon_crop_reset">Đặt lại</string>
++    <string name="dev_action_clear">Xóa</string>
++    <string name="dev_action_apply">Áp dụng</string>
++    <string name="dev_action_copy">Sao chép</string>
++    <string name="ad_support_copy">Sao chép</string>
++    <string name="dev_action_replay">Phát lại</string>
++    <string name="dev_action_lock">Ẩn</string>
++    <string name="dev_replay_first_launch">Xem lại lần mở đầu</string>
++    <string name="dev_reset_setup">Chạy lại thiết lập</string>
++    <string name="dev_clear_catalog_cache">Xóa bộ nhớ đệm game</string>
++    <string name="dev_refresh_catalog">Tải lại danh mục</string>
++    <string name="dev_reset_browsing">Đặt lại duyệt game</string>
++    <string name="dev_clear_store_preferences">Quên trình khởi chạy</string>
++    <string name="dev_clear_favorites">Xóa mục yêu thích</string>
++    <string name="dev_clear_local_apps">Xóa kệ ứng dụng</string>
++    <string name="dev_reset_touch_layout">Đặt lại bố cục cảm ứng</string>
++    <string name="dev_refresh_servers">Làm mới hàng chờ máy chủ</string>
++    <string name="dev_reset_interface">Đặt lại giao diện</string>
++    <string name="dev_copy_diagnostics">Sao chép nhật ký chẩn đoán</string>
++    <string name="dev_copy_environment">Sao chép tóm tắt môi trường</string>
++    <string name="dev_copy_environment_desc">Bảng trên, dạng chữ</string>
++    <string name="dev_check_update">Kiểm tra cập nhật</string>
++    <string name="dev_lock">Ẩn tùy chọn nhà phát triển</string>
++    <string name="dev_env_build">Bản dựng</string>
++    <string name="touch_icon_build">Bản dựng</string>
++    <string name="dev_env_flavor">Biến thể</string>
++    <string name="dev_env_device">Thiết bị</string>
++    <string name="dev_env_android">Android</string>
++    <string name="dev_env_profile">Kiểu bố cục</string>
++    <string name="dev_env_tier">Gói thành viên</string>
++    <string name="dev_env_provider">Nhà cung cấp</string>
++    <string name="dev_env_stream">Cấu hình stream</string>
++    <string name="dev_env_decoder">Giải mã phần cứng</string>
++    <string name="dev_env_catalog">Game cửa hàng / thư viện</string>
++    <string name="dev_value_none">Không</string>
++    <string name="dev_value_signed_out">Đã đăng xuất</string>
++    <string name="dev_value_tv">Android TV</string>
++    <string name="dev_value_handheld">Máy cầm tay</string>
++    <string name="dev_toast_browsing">Đã đặt lại duyệt game</string>
++    <string name="dev_toast_favorites">Đã xóa mục yêu thích</string>
++    <string name="dev_toast_local_apps">Đã xóa kệ ứng dụng</string>
++    <string name="dev_toast_touch_layout">Đã đặt lại bố cục</string>
++    <string name="dev_toast_interface">Đã đặt lại giao diện</string>
++    <string name="dev_toast_diagnostics_copied">Đã sao chép nhật ký</string>
++    <string name="dev_toast_environment_copied">Đã sao chép tóm tắt</string>
++    <string name="dev_toast_locked">Đã ẩn tùy chọn</string>
++    <string name="search_clear">Xóa tìm kiếm</string>
++    <string name="search_voice">Tìm bằng giọng nói</string>
++    <string name="no_games_loaded">Chưa tải được game</string>
++    <string name="library_empty_search_title">Không có game trong thư viện</string>
++    <string name="store_empty_search_title">Không có game trong cửa hàng</string>
++    <string name="store_jump_back_in">Chơi lại</string>
++    <string name="store_coming_next">Game nổi bật</string>
++    <string name="store_continue_playing">Chơi tiếp</string>
++    <string name="store_in_queue">Đang xếp hàng</string>
++    <string name="store_remove_confirm_title">Xác nhận gỡ</string>
++    <string name="store_favorites">Yêu thích</string>
++    <string name="store_recommendations">Đề xuất</string>
++    <string name="store_results">Kết quả</string>
++    <string name="section_see_all">Xem tất cả</string>
++    <string name="action_continue">Tiếp tục</string>
++    <string name="action_saved">Đã lưu</string>
++    <string name="controller_action_favorite">Yêu thích</string>
++    <string name="controller_action_unfavorite">Bỏ thích</string>
++    <string name="action_minimize">Thu nhỏ</string>
++    <string name="action_view">Xem</string>
++    <string name="action_play_on_tv_generic">Chơi trên TV</string>
++    <string name="queue_starting_stream">Đang bắt đầu stream</string>
++    <string name="queue_waiting_for_rig">Đang chờ máy</string>
++    <string name="queue_connecting_stream">Đang kết nối...</string>
++    <string name="queue_resuming_session">Đang khôi phục phiên</string>
++    <string name="queue_setting_up_rig">Đang chuẩn bị máy</string>
++    <string name="queue_starting_session">Đang bắt đầu phiên</string>
++    <string name="queue_status">Trạng thái hàng chờ</string>
++    <string name="catalog_not_owned">Chưa sở hữu</string>
++    <string name="catalog_owned">Đã sở hữu</string>
++    <string name="catalog_unknown_publisher">Không rõ nhà phát hành</string>
++    <string name="catalog_resume_cloud_session">Tiếp tục phiên đám mây</string>
++    <string name="common_starting">Đang bắt đầu</string>
++    <string name="action_next">Tiếp</string>
++    <string name="common_next">Tiếp</string>
++    <string name="setup_action_next">Tiếp</string>
++    <string name="action_launch">Khởi chạy</string>
++    <string name="action_skip">Bỏ qua</string>
++    <string name="setup_action_skip">Bỏ qua</string>
++    <string name="action_refresh">Làm mới</string>
++    <string name="bug_report_inbox_refresh">Làm mới</string>
++    <string name="action_send">Gửi</string>
++    <string name="action_undo">Hoàn tác</string>
++    <string name="controls_undo">Hoàn tác</string>
++    <string name="action_install">Cài đặt</string>
++    <string name="action_manage">Quản lý</string>
++    <string name="action_allow">Cho phép</string>
++    <string name="common_active">Đang hoạt động</string>
++    <string name="common_ready">Sẵn sàng</string>
++    <string name="queue_checking">Đang kiểm tra</string>
++    <string name="queue_best_route">Tuyến tốt nhất</string>
++    <string name="queue_metric_ahead">Phía trước</string>
++    <string name="queue_metric_wait">Chờ</string>
++    <string name="session_timer">Hẹn giờ phiên</string>
++    <string name="account_switch_title">Đổi tài khoản</string>
++    <string name="account_switch">Đổi</string>
++    <string name="accent_switch">Đổi</string>
++    <string name="account_add">Thêm tài khoản</string>
++    <string name="account_sign_out_all">Đăng xuất tất cả</string>
++    <string name="account_choose_provider">Chọn nhà cung cấp</string>
++    <string name="account_play_time_stats">Thống kê giờ chơi</string>
++    <string name="account_cloud_storage">Lưu trữ đám mây</string>
++    <string name="account_add_storage">Thêm dung lượng</string>
++    <string name="account_change_storage_location">Đổi nơi lưu trữ</string>
++    <string name="common_dont_show_again">Không hiện lại</string>
++    <string name="common_visible">Đang hiện</string>
++    <string name="common_hidden">Đang ẩn</string>
++    <string name="action_open">Mở</string>
++    <string name="controls_open">Mở</string>
++    <string name="changelog_open">Mở</string>
++    <string name="bug_report_status_open">Mở</string>
++    <string name="common_unavailable">Không khả dụng</string>
++    <string name="network_test_unavailable">Không khả dụng</string>
++    <string name="session_report_connection">Kết nối</string>
++    <string name="network_test_connection">Kết nối</string>
++    <string name="session_report_not_measured">Chưa đo</string>
++    <string name="session_report_metric_latency">Độ trễ</string>
++    <string name="session_report_metric_speed">Tốc độ stream</string>
++    <string name="session_report_metric_loss">Mất gói</string>
++    <string name="session_report_metric_jitter">Dao động trễ</string>
++    <string name="session_report_metric_fps">Tốc độ khung hình</string>
++    <string name="session_report_metric_decode">Giải mã</string>
++    <string name="session_report_loss_stable">Ổn định</string>
++    <string name="session_report_loss_affects">Có thể giảm độ nét</string>
++    <string name="session_report_jitter_detail">Thời gian không đều</string>
++    <string name="session_report_fps_detail">FPS trung bình / mục tiêu</string>
++    <string name="session_report_decode_detail">Mỗi khung hình</string>
++    <string name="bug_report_section">Công cụ báo lỗi</string>
++    <string name="bug_report_dialog_title">Báo lỗi</string>
++    <string name="bug_report_open_label">Báo lỗi stream</string>
++    <string name="discord_community_title">Cộng đồng Discord</string>
++    <string name="discord_community_action">Tham gia</string>
++    <string name="discord_community_link_copied">Đã sao chép lời mời</string>
++    <string name="control_show_description">Hiện mô tả</string>
++    <string name="control_hide_description">Ẩn mô tả</string>
++    <string name="action_dismiss">Bỏ qua</string>
++    <string name="catalog_upgrade_to_play">Nâng cấp để chơi</string>
++    <string name="action_clear_filters">Xóa bộ lọc</string>
++    <string name="catalog_sort_filter">Sắp xếp và lọc</string>
++    <string name="catalog_sort_section">Sắp xếp</string>
++    <string name="catalog_sort_popular">Phổ biến</string>
++    <string name="catalog_sort_new_games">Game mới thêm</string>
++    <string name="catalog_sort_last_played">Chơi gần nhất</string>
++    <string name="catalog_last_played_just_now">vừa xong</string>
++    <string name="catalog_filter_section">Bộ lọc</string>
++    <string name="catalog_filters">Bộ lọc</string>
++    <string name="catalog_filter_controls_group">Điều khiển</string>
++    <string name="bug_report_area_input">Điều khiển</string>
++    <string name="catalog_filter_touch_controls">Nút cảm ứng di động</string>
++    <string name="action_scroll_top">Về đầu trang</string>
++    <string name="option_auto">Tự động</string>
++    <string name="option_coming_soon">Sắp ra mắt</string>
++    <string name="store_selector_choose_launcher">Chọn trình khởi chạy</string>
++    <string name="store_selector_launchers">Trình khởi chạy</string>
++    <string name="store_selector_default">Mặc định</string>
++    <string name="setup_background_default">Mặc định</string>
++    <string name="settings_video_output_default">Mặc định</string>
++    <string name="store_selector_selected">Đã chọn</string>
++    <string name="controls_layout_active">Đã chọn</string>
++    <string name="store_selector_available_launcher">Trình khởi chạy có sẵn</string>
++    <string name="battery_queue_prompt_continue">Không, tiếp tục</string>
++    <string name="launch_recovery_title">Không bắt đầu được phiên</string>
++    <string name="launch_recovery_try_lower">Thử cài đặt thấp hơn</string>
++    <string name="library_local_apps">Ứng dụng của tôi</string>
++    <string name="library_add_local_app">Thêm ứng dụng</string>
++    <string name="library_choose_local_app">Chọn ứng dụng</string>
++    <string name="library_local_apps_loading">Đang tải ứng dụng…</string>
++    <string name="library_remove_local_app_confirm">Gỡ</string>
++    <string name="action_remove">Gỡ</string>
++    <string name="library_hero_featured">Nổi bật</string>
++    <string name="library_sort_default">Thứ tự thư viện</string>
++    <string name="library_sort_recent">Chơi gần đây</string>
++    <string name="library_sort_title">Tên A–Z</string>
++    <string name="interface_style">Kiểu giao diện</string>
++    <string name="interface_material_3">Material 3</string>
++    <string name="interface_liquid_glass">Liquid Glass</string>
++    <string name="catalog_background_original">OpenNOW gốc</string>
++    <string name="catalog_background_absolute_cinema">Absolute Cinema</string>
++    <string name="accent_absolute_cinema">Absolute Cinema</string>
++    <string name="setup_appearance_cinema">Absolute Cinema</string>
++    <string name="action_choose_image">Chọn ảnh</string>
++    <string name="action_use_default">Dùng mặc định</string>
++    <string name="intro_music_start_muted">Đã tắt tiếng</string>
++    <string name="intro_music_start_playing">Đang phát</string>
++    <string name="action_mute_music">Tắt nhạc</string>
++    <string name="accent_pixel">Xanh pixel</string>
++    <string name="accent_hot_pink">Hồng đậm</string>
++    <string name="accent_lime">Xanh chanh</string>
++    <string name="accent_coral">San hô</string>
++    <string name="accent_violet">Tím</string>
++    <string name="setup_action_start">Bắt đầu</string>
++    <string name="setup_action_finish">Hoàn tất</string>
++    <string name="setup_appearance_title">Theo ý bạn</string>
++    <string name="setup_appearance_accent">Màu nhấn</string>
++    <string name="setup_appearance_animations">Hiệu ứng giao diện</string>
++    <string name="setup_appearance_preview_label">Xem trước</string>
++    <string name="setup_play_preview">Xem trước</string>
++    <string name="touch_preset_preview">Xem trước</string>
++    <string name="setup_appearance_layout">Bố cục</string>
++    <string name="overlay_layout">Bố cục</string>
++    <string name="setup_appearance_compact">Thẻ vuông</string>
++    <string name="setup_appearance_expressive">Góc bo tròn</string>
++</resources>
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 0460120..519da5b 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1128,4 +1128,5 @@
+     <string name="keyboard_combo_invalid">Choose distinct inputs and only one scroll direction.</string>
+     <string name="keyboard_wheel_hint">Drag toward a key and lift to tap it. Return to the center to cancel.</string>
+     <string name="keyboard_reassign">Edit bindings</string>
++    <string name="stream_floating_menu">Floating menu</string>
+ </resources>
+diff --git a/android/app/src/main/res/xml/locale_config.xml b/android/app/src/main/res/xml/locale_config.xml
+index 68d4130..83bc57b 100644
+--- a/android/app/src/main/res/xml/locale_config.xml
++++ b/android/app/src/main/res/xml/locale_config.xml
+@@ -15,4 +15,5 @@
+     <locale android:name="ru" />
+     <locale android:name="tr" />
+     <locale android:name="zh-Hans" />
++    <locale android:name="vi" />
+ </locale-config>
